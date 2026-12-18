@@ -1,74 +1,57 @@
-import re
-import sys
-# Importamos las funciones de lógica de negocio desde nuestro paquete de funciones
-from funciones_agente.obtener_precio_accion import obtener_precio_accion
+﻿from selenium import webdriver
+from selenium.webdriver.chrome.service import Service
+from selenium.webdriver.chrome.options import Options
+from webdriver_manager.chrome import ChromeDriverManager
+
 from funciones_agente.obtener_clima import obtener_clima
-# Importamos utilidades para limpiar el texto del usuario
+from funciones_agente.obtener_precio_accion import obtener_precio_accion
 from utils.sanitizar import sanitizar
 
-def chatbot():
-    """
-    Función principal que inicia el chatbot interactivo por consola.
-    Maneja el ciclo de vida del chat, recibe el input del usuario y 
-    determina qué acción realizar basándose en expresiones regulares.
-    """
-    print("*** Chatbot v1.0.0***")
-    print("Hola, soy el Chatbot v1.0.0. Puedo ayudarte a obtener precios de acciones o indicarte")
-    print("la temperatura actual en cualquier ciudad del mundo.")
-    print("Me puedes hacer preguntas, por ejemplo ¿cuál es el precio de una acción de Microsoft?")
-    print("¿cuál es la temperatura actual en la Ciudad de México?\n")
+# --- Configuración de Selenium ---
+options = Options()
+options.add_argument("--headless")
+options.add_argument("--disable-gpu")
+options.add_argument("--no-sandbox")
+options.add_argument("--disable-dev-shm-usage")
+options.add_argument("user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
+options.add_argument("--disable-blink-features=AutomationControlled")
 
-    # Ciclo infinito para mantener el chat activo hasta que el usuario decida salir
-    while True:
-        try:
-            # Obtener y limpiar espacios en blanco del input del usuario
-            user_input = input("--> ").strip()
-            if not user_input:
-                continue
-            
-            # Comprobar si el usuario desea finalizar la conversación
-            if user_input.lower() in ["salir", "exit", "quit", "adiós", "adios"]:
-                print(">>> ¡Hasta luego!")
-                break
+driver_path = ChromeDriverManager().install()
+driver = webdriver.Chrome(service=Service(driver_path), options=options)
 
-            # Reglas para detectar intención de precio de acción (mejoradas)
-            # Buscamos patrones como "precio de apple", "accion de tesla", etc.
-            stock_match = re.search(r"(?:precio|stock|acción|accion)\s+(?:de\s+)?(?:la\s+|el\s+)?(?:acción\s+|accion\s+)?(?:de\s+)?([\w\s]+)", user_input, re.IGNORECASE)
-            
-            # Reglas para detectar intención de clima
-            # Buscamos patrones como "clima en oaxaca", "temperatura de madrid", etc.
-            weather_match = re.search(r"(?:temperatura|clima|tiempo)\s+(?:(?:en|de)\s+)?([\w\s?]+)", user_input, re.IGNORECASE)
+def procesar_input(user_input):
+    texto = sanitizar(user_input)
+    if "clima" in texto or "temperatura" in texto:
+        return obtener_clima
+    elif "precio" in texto or "accion" in texto or "valor" in texto:
+        return obtener_precio_accion
+    return None
 
-            # Caso 1: El usuario pregunta por acciones
-            if stock_match:
-                # El agente espera (driver, user_input). Pasamos None como driver en esta versión simple.
-                price = obtener_precio_accion(None, user_input)
-                if price:
-                    print(f">>> {price}")
-                else:
-                    print(">>> Lo siento, no pude encontrar el precio de la acción.")
-            
-            # Caso 2: El usuario pregunta por el clima
-            elif weather_match:
-                # El agente espera (driver, user_input)
-                temp = obtener_clima(None, user_input)
-                if temp:
-                    print(f">>> {temp}")
-                else:
-                    print(">>> Lo siento, no pude obtener el clima.")
-            
-            # Caso 3: No se detecta ninguna intención conocida
-            else:
-                print(">>> No estoy seguro de cómo ayudarte con eso. Prueba preguntando por el precio de una acción o el clima en una ciudad.")
+print("Hola, soy tu asistente virtual con soporte para Selenium. ¿En qué puedo ayudarte hoy? (Escribe 'salir' para terminar)")
 
-        except KeyboardInterrupt:
-            # Capturar Ctrl+C para salir elegantemente
-            print("\n>>> ¡Hasta luego!")
+while True:
+    try:
+        user_input = input("---> ").strip()
+        if not user_input:
+            continue
+
+        if sanitizar(user_input) in ["salir", "exit", "quit", "adios"]:
+            print(">>> ¡Hasta luego!")
             break
-        except Exception as e:
-            # Capturar cualquier otro error inesperado para evitar que el programa se cierre
-            print(f">>> Ocurrió un error: {e}")
 
-# Punto de entrada principal del script
-if __name__ == "__main__":
-    chatbot()
+        funcion_agente = procesar_input(user_input)
+
+        if funcion_agente is None:
+            print(">>> No entendí tu solicitud. Prueba preguntando por el clima o el precio de una acción.")
+        else:
+            input_sanitizado = sanitizar(user_input)
+            respuesta = funcion_agente(driver, input_sanitizado)
+            print(f">>> {respuesta}")
+
+    except KeyboardInterrupt:
+        print("\n>>> ¡Hasta luego!")
+        break
+    except Exception as e:
+        print(f">>> Ocurrió un error inesperado: {e}")
+
+driver.quit()
