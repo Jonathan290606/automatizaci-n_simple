@@ -2,31 +2,34 @@
 from utils.sanitizar import sanitizar
 
 COMPANY_TICKERS = {
-    "microsoft": "MSFT",
-    "apple": "AAPL",
-    "google": "GOOGL",
-    "alphabet": "GOOGL",
-    "amazon": "AMZN",
-    "tesla": "TSLA",
-    "meta": "META",
-    "facebook": "META",
-    "netflix": "NFLX",
-    "nvidia": "NVDA",
-    "apple inc": "AAPL",
-    "microsoft corp": "MSFT",
-    "tesla motors": "TSLA",
+    "microsoft": ("Microsoft", "MSFT"),
+    "apple": ("Apple", "AAPL"),
+    "google": ("Google", "GOOGL"),
+    "alphabet": ("Alphabet", "GOOGL"),
+    "amazon": ("Amazon", "AMZN"),
+    "tesla": ("Tesla, Inc.", "TSLA"),
+    "meta": ("Meta", "META"),
+    "facebook": ("Meta", "META"),
+    "netflix": ("Netflix", "NFLX"),
+    "nvidia": ("NVIDIA", "NVDA"),
+    "apple inc": ("Apple", "AAPL"),
+    "microsoft corp": ("Microsoft", "MSFT"),
+    "tesla motors": ("Tesla, Inc.", "TSLA"),
 }
 
-def obtener_ticker(consulta_limpia):
-    for nombre, ticker in COMPANY_TICKERS.items():
+def obtener_empresa_y_ticker(consulta_limpia):
+    for nombre, (display, ticker) in COMPANY_TICKERS.items():
         if nombre in consulta_limpia:
-            return ticker
+            return display, ticker
     palabras = consulta_limpia.split()
-    return palabras[-1].upper() if palabras else None
+    if palabras:
+        t = palabras[-1].upper()
+        return t, t
+    return None, None
 
 def obtener_precio_accion(driver, consulta):
     consulta_limpia = sanitizar(consulta)
-    ticker_symbol = obtener_ticker(consulta_limpia)
+    nombre_display, ticker_symbol = obtener_empresa_y_ticker(consulta_limpia)
 
     if not ticker_symbol:
         return "No pude identificar la empresa o ticker en tu consulta."
@@ -36,11 +39,18 @@ def obtener_precio_accion(driver, consulta):
         info = accion.info
         precio = info.get("currentPrice") or info.get("regularMarketPrice")
         divisa = info.get("currency", "USD")
-        nombre = info.get("shortName") or ticker_symbol
 
         if precio is None:
             return f"No se encontró el precio para '{ticker_symbol}'."
 
-        return f"El precio actual de {nombre} ({ticker_symbol}) es {precio:.2f} {divisa}."
+        # Convertir a MXN si viene en USD
+        if divisa == "USD":
+            fx = yf.Ticker("USDMXN=X").info
+            tipo_cambio = fx.get("regularMarketPrice") or fx.get("previousClose") or 20.0
+            precio_mxn = precio * tipo_cambio
+        else:
+            precio_mxn = precio
+
+        return f"{nombre_display} [BMV: {ticker_symbol}]  ${precio_mxn:,.2f} MXN."
     except Exception as e:
         return f"Ocurrió un error al consultar la acción '{ticker_symbol}': {e}"

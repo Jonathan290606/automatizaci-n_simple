@@ -27,7 +27,7 @@ def procesar_input(user_input):
         return obtener_precio_accion
     return None
 
-print("Hola, soy tu asistente virtual con soporte para Selenium. ¿En qué puedo ayudarte hoy? (Escribe 'salir' para terminar)")
+print("Hola, soy tu asistente virtual. ¿En qué puedo ayudarte hoy?")
 
 while True:
     try:
